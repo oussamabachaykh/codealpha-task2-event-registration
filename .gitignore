@@ -1,0 +1,13 @@
+﻿# .gitignore
+__pycache__/
+*.pyc
+*.pyo
+*.log
+.env
+.venv/
+data/*.json
+data/*.tmp
+data/*.corrupt.json
+data/app.log
+.DS_Store
+Thumbs.db

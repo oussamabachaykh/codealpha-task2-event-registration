@@ -1,0 +1,182 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CodeAlpha — Event Registration System</title>
+  <style>
+    :root { --bg:#f6f8fb; --card:#fff; --text:#1f2937; --muted:#6b7280; --accent:#2563eb; --accent2:#1d4ed8; --border:#e5e7eb; --ok:#065f46; --okbg:#ecfdf5; --err:#991b1b; --errbg:#fef2f2; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:var(--bg); color:var(--text); }
+    .wrap { max-width: 1000px; margin: 32px auto; padding: 0 16px; }
+    h1 { margin:0 0 6px; font-size:28px; }
+    .sub { color:var(--muted); margin:0 0 20px; }
+    .grid { display:grid; grid-template-columns: 1.2fr 1fr; gap:16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; box-shadow:0 4px 16px rgba(0,0,0,.04); }
+    .card h2 { margin:0 0 12px; font-size:18px; }
+    .event { border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:10px; }
+    .event h3 { margin:0 0 4px; font-size:16px; }
+    .meta { color:var(--muted); font-size:13px; margin-bottom:6px; }
+    .desc { font-size:14px; margin-bottom:10px; }
+    .pill { display:inline-block; font-size:12px; padding:3px 8px; border-radius:999px; background:#eef2ff; color:#3730a3; margin-right:6px; }
+    label { display:block; font-weight:600; margin:10px 0 6px; font-size:14px; }
+    input, select { width:100%; padding:11px 12px; border:1px solid #cfd7e3; border-radius:10px; font-size:14px; }
+    button { padding:11px 16px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+    button:hover { background:var(--accent2); }
+    button.secondary { background:#e5e7eb; color:#111827; }
+    button.small { padding:7px 10px; font-size:12px; }
+    .row { display:flex; gap:8px; align-items:end; }
+    .row > * { flex:1; }
+    .msg { margin-top:12px; padding:10px 12px; border-radius:10px; display:none; font-size:14px; }
+    .msg.ok { display:block; background:var(--okbg); color:var(--ok); border:1px solid #a7f3d0; }
+    .msg.err { display:block; background:var(--errbg); color:var(--err); border:1px solid #fecaca; }
+    .reg { border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-top:10px; }
+    .reg .top { display:flex; justify-content:space-between; gap:10px; align-items:center; }
+    .status { font-size:12px; font-weight:700; padding:3px 8px; border-radius:999px; }
+    .status.registered { background:#dcfce7; color:#166534; }
+    .status.cancelled { background:#fee2e2; color:#991b1b; }
+    code { background:#f3f4f6; padding:2px 6px; border-radius:5px; font-size:12px; }
+    footer { margin-top:14px; color:var(--muted); font-size:12px; }
+    @media (max-width:800px){ .grid{ grid-template-columns:1fr; } .row{ flex-direction:column; align-items:stretch; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>📅 Event Registration System</h1>
+    <p class="sub">Browse events, register, and manage your registrations. CodeAlpha Backend Development (Task 2).</p>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Upcoming Events</h2>
+        <div id="eventsList">Loading events...</div>
+      </div>
+
+      <div class="card">
+        <h2>Register for an event</h2>
+        <label for="eventSelect">Event</label>
+        <select id="eventSelect"></select>
+        <label for="nameInput">Full name</label>
+        <input id="nameInput" type="text" placeholder="Your name" maxlength="100" />
+        <label for="emailInput">Email</label>
+        <input id="emailInput" type="email" placeholder="you@example.com" maxlength="200" />
+        <div style="margin-top:12px;"><button id="registerBtn" type="button">Register</button></div>
+        <div id="regMsg" class="msg"></div>
+
+        <hr style="margin:20px 0;border:none;border-top:1px solid var(--border);" />
+        <h2>My registrations</h2>
+        <div class="row">
+          <div>
+            <label for="lookupEmail">Email</label>
+            <input id="lookupEmail" type="email" placeholder="you@example.com" />
+          </div>
+          <div style="flex:0 0 auto;"><button id="lookupBtn" type="button" class="secondary">View</button></div>
+        </div>
+        <div id="lookupMsg" class="msg"></div>
+        <div id="myRegs"></div>
+      </div>
+    </div>
+    <footer>API: <code>GET /api/events</code> · <code>GET /api/events/&lt;id&gt;</code> · <code>POST /api/events/&lt;id&gt;/register</code> · <code>GET /api/registrations?email=</code> · <code>DELETE /api/registrations/&lt;id&gt;?email=</code></footer>
+  </div>
+
+  <script>
+    const eventsList = document.getElementById('eventsList');
+    const eventSelect = document.getElementById('eventSelect');
+    const nameInput = document.getElementById('nameInput');
+    const emailInput = document.getElementById('emailInput');
+    const registerBtn = document.getElementById('registerBtn');
+    const regMsg = document.getElementById('regMsg');
+    const lookupEmail = document.getElementById('lookupEmail');
+    const lookupBtn = document.getElementById('lookupBtn');
+    const lookupMsg = document.getElementById('lookupMsg');
+    const myRegs = document.getElementById('myRegs');
+
+    function showMsg(el, text, ok) { el.className = 'msg ' + (ok ? 'ok' : 'err'); el.textContent = text; el.style.display = 'block'; }
+    function clearMsg(el) { el.className = 'msg'; el.textContent = ''; el.style.display = 'none'; }
+    function esc(s){ return String(s||'').replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+
+    async function loadEvents() {
+      const res = await fetch('/api/events');
+      const data = await res.json();
+      const events = data.events || [];
+      if (!events.length) { eventsList.innerHTML = '<p class="meta">No events available.</p>'; return; }
+      eventsList.innerHTML = events.map(ev => `
+        <div class="event">
+          <h3>${esc(ev.title)}</h3>
+          <div class="meta">${esc(ev.date)} · ${esc(ev.location)}</div>
+          <div class="desc">${esc(ev.description || '')}</div>
+          <span class="pill">${ev.remaining_seats} / ${ev.capacity} seats left</span>
+          <span class="pill">ID: ${esc(ev.id)}</span>
+        </div>`).join('');
+      eventSelect.innerHTML = events.map(ev => `<option value="${esc(ev.id)}">${esc(ev.title)} (${ev.remaining_seats} left)</option>`).join('');
+    }
+
+    async function register() {
+      clearMsg(regMsg);
+      const event_id = eventSelect.value;
+      const name = nameInput.value.trim();
+      const email = emailInput.value.trim();
+      if (!event_id || !name || !email) return showMsg(regMsg, 'Please fill all fields.', false);
+      registerBtn.disabled = true;
+      try {
+        const res = await fetch(`/api/events/${encodeURIComponent(event_id)}/register`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email })
+        });
+        const data = await res.json();
+        if (!res.ok) return showMsg(regMsg, data.message || 'Registration failed.', false);
+        showMsg(regMsg, `Registered! Confirmation ID: ${data.registration.id}`, true);
+        lookupEmail.value = email;
+        await loadEvents();
+        await loadMine();
+      } catch (e) { showMsg(regMsg, e.message || 'Network error.', false); }
+      finally { registerBtn.disabled = false; }
+    }
+
+    async function loadMine() {
+      clearMsg(lookupMsg);
+      const email = lookupEmail.value.trim();
+      if (!email) { myRegs.innerHTML = ''; return; }
+      try {
+        const res = await fetch(`/api/registrations?email=${encodeURIComponent(email)}`);
+        const data = await res.json();
+        if (!res.ok) return showMsg(lookupMsg, data.message || 'Could not load registrations.', false);
+        const regs = data.registrations || [];
+        if (!regs.length) { myRegs.innerHTML = '<p class="meta" style="margin-top:10px;">No registrations found for this email.</p>'; return; }
+        myRegs.innerHTML = regs.map(r => `
+          <div class="reg">
+            <div class="top">
+              <div>
+                <div style="font-weight:700;">${esc(r.event_title || r.event_id)}</div>
+                <div class="meta">${esc(r.name)} · ${esc(r.email)}</div>
+                <div class="meta">ID: ${esc(r.id)}</div>
+              </div>
+              <div style="text-align:right;">
+                <span class="status ${esc(r.status)}">${esc(r.status)}</span>
+                <div style="margin-top:8px;">${r.status === 'registered' ? `<button class="small secondary" data-cancel="${esc(r.id)}">Cancel</button>` : ''}</div>
+              </div>
+            </div>
+          </div>`).join('');
+        myRegs.querySelectorAll('[data-cancel]').forEach(btn => btn.addEventListener('click', () => cancelReg(btn.getAttribute('data-cancel'))));
+      } catch (e) { showMsg(lookupMsg, e.message || 'Network error.', false); }
+    }
+
+    async function cancelReg(regId) {
+      const email = lookupEmail.value.trim();
+      if (!email) return showMsg(lookupMsg, 'Email is required to cancel.', false);
+      if (!confirm('Cancel this registration?')) return;
+      try {
+        const res = await fetch(`/api/registrations/${encodeURIComponent(regId)}?email=${encodeURIComponent(email)}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (!res.ok) return showMsg(lookupMsg, data.message || 'Cancel failed.', false);
+        showMsg(lookupMsg, data.message || 'Cancelled.', true);
+        await loadEvents();
+        await loadMine();
+      } catch (e) { showMsg(lookupMsg, e.message || 'Network error.', false); }
+    }
+
+    registerBtn.addEventListener('click', register);
+    lookupBtn.addEventListener('click', loadMine);
+    loadEvents();
+  </script>
+</body>
+</html>
